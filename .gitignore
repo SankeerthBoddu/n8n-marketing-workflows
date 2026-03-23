@@ -1,0 +1,12 @@
+# Never commit real credentials
+.env
+*.env
+credentials/*.json
+!credentials/credentials-template.md
+
+# n8n export files with real data
+*-export.json
+
+# OS
+.DS_Store
+Thumbs.db

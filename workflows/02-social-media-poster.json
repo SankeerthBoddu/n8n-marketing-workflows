@@ -1,0 +1,287 @@
+{
+  "name": "02 — MayaGuru Social Media Poster",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mayaguru-post-approved",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Post Approved Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "notes": "Triggered when you manually call this webhook OR when Status in Google Sheets changes to 'Approved'. Set up a Google Sheets trigger or call this URL from n8n workflow 01 if auto-posting."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-x-thread",
+              "leftValue": "={{ $json.body.x_thread }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-content",
+      "name": "Validate Content",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "resource": "tweet",
+        "text": "={{ $json.body.x_thread[0] }}",
+        "additionalFields": {}
+      },
+      "id": "post-x-tweet1",
+      "name": "Post X Thread — Tweet 1",
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [680, 160],
+      "notes": "Posts the hook tweet. Subsequent tweets reply to this one."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build full X thread by posting each tweet as a reply to previous\n// This node prepares the thread data structure\nconst thread = $('Post X Thread — Tweet 1').first().json;\nconst tweets = $input.first().json.body.x_thread;\nreturn tweets.slice(1).map((tweet, i) => ({\n  json: {\n    tweet_text: tweet,\n    reply_to_id: thread.id,\n    index: i + 2\n  }\n}));"
+      },
+      "id": "prepare-thread",
+      "name": "Prepare Remaining Thread Tweets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 160]
+    },
+    {
+      "parameters": {
+        "resource": "tweet",
+        "text": "={{ $json.tweet_text }}",
+        "additionalFields": {
+          "inReplyToTweetId": "={{ $json.reply_to_id }}"
+        }
+      },
+      "id": "post-x-replies",
+      "name": "Post X Thread — Replies",
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [1120, 160],
+      "notes": "Posts tweets 2-6 as replies to tweet 1, forming a thread."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v18.0/{{ $vars.FACEBOOK_PAGE_ID }}/feed",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"message\": \"{{ $('Validate Content').first().json.body.facebook_post }}\",\n  \"link\": \"https://mayaguru.com\"\n}",
+        "options": {}
+      },
+      "id": "post-facebook",
+      "name": "Post to Facebook Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 360],
+      "notes": "Set FACEBOOK_PAGE_ID as an n8n variable. Uses Facebook Graph API credential."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v18.0/{{ $vars.INSTAGRAM_BUSINESS_ACCOUNT_ID }}/media",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"image_url\": \"https://mayaguru.com/opengraph-image\",\n  \"caption\": \"{{ $('Validate Content').first().json.body.instagram_caption }}\",\n  \"access_token\": \"{{ $vars.FACEBOOK_PAGE_ACCESS_TOKEN }}\"\n}",
+        "options": {}
+      },
+      "id": "create-ig-container",
+      "name": "Instagram — Create Media Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 500],
+      "notes": "Step 1 of 2 for Instagram posting. Creates media container."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v18.0/{{ $vars.INSTAGRAM_BUSINESS_ACCOUNT_ID }}/media_publish",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"creation_id\": \"{{ $json.id }}\",\n  \"access_token\": \"{{ $vars.FACEBOOK_PAGE_ACCESS_TOKEN }}\"\n}",
+        "options": {}
+      },
+      "id": "publish-ig",
+      "name": "Instagram — Publish Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 500],
+      "notes": "Step 2 of 2 for Instagram posting. Publishes the media container."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.linkedin.com/v2/ugcPosts",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "linkedInOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Restli-Protocol-Version",
+              "value": "2.0.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"author\": \"urn:li:person:{{ $vars.LINKEDIN_PERSON_ID }}\",\n  \"lifecycleState\": \"PUBLISHED\",\n  \"specificContent\": {\n    \"com.linkedin.ugc.ShareContent\": {\n      \"shareCommentary\": {\n        \"text\": \"{{ $('Validate Content').first().json.body.linkedin_post }}\"\n      },\n      \"shareMediaCategory\": \"ARTICLE\",\n      \"media\": [{\n        \"status\": \"READY\",\n        \"originalUrl\": \"https://mayaguru.com\",\n        \"title\": { \"text\": \"{{ $('Validate Content').first().json.blog_title || 'MayaGuru — AI Creative Tools' }}\" }\n      }]\n    }\n  },\n  \"visibility\": {\n    \"com.linkedin.ugc.MemberNetworkVisibility\": \"PUBLIC\"\n  }\n}",
+        "options": {}
+      },
+      "id": "post-linkedin",
+      "name": "Post to LinkedIn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 640],
+      "notes": "Optional — LinkedIn API requires app approval. Set LINKEDIN_PERSON_ID variable."
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Post Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ new Date().toISOString() }}",
+            "Platform": "X, Facebook, Instagram, LinkedIn",
+            "Title": "={{ $('Validate Content').first().json.blog_title }}",
+            "Status": "Posted"
+          }
+        },
+        "options": {}
+      },
+      "id": "log-posts",
+      "name": "Log Posted Content",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1340, 400]
+    }
+  ],
+  "connections": {
+    "Post Approved Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Content": {
+      "main": [
+        [
+          {
+            "node": "Post X Thread — Tweet 1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post to Facebook Page",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Instagram — Create Media Container",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post to LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post X Thread — Tweet 1": {
+      "main": [
+        [
+          {
+            "node": "Prepare Remaining Thread Tweets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Remaining Thread Tweets": {
+      "main": [
+        [
+          {
+            "node": "Post X Thread — Replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram — Create Media Container": {
+      "main": [
+        [
+          {
+            "node": "Instagram — Publish Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post X Thread — Replies": {
+      "main": [
+        [
+          {
+            "node": "Log Posted Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": "mayaguru-n8n"
+  },
+  "tags": [
+    {
+      "name": "mayaguru-social",
+      "createdAt": "2026-03-17T00:00:00.000Z",
+      "updatedAt": "2026-03-17T00:00:00.000Z"
+    }
+  ]
+}

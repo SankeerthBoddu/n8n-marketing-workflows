@@ -1,0 +1,203 @@
+{
+  "name": "03 — MayaGuru Before/After Showcase (Weekly)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [5],
+              "triggerAtHour": 10,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "weekly-friday",
+      "name": "Friday 10 AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300],
+      "notes": "Runs every Friday at 10 AM for weekend peak traffic. Before/after posts perform best on weekends."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "showcase-data",
+              "name": "showcase",
+              "value": "={{ [\n  {\n    tool: 'StageReady',\n    description: 'Virtual Staging',\n    transformation: 'Empty room → professionally furnished',\n    audience: 'real estate agents',\n    pain_point: '$2,000-$5,000 professional staging fees',\n    stat: '95% of staged homes sell faster',\n    before_label: 'Empty Room',\n    after_label: 'Virtually Staged'\n  },\n  {\n    tool: 'DuskMagic',\n    description: 'Day-to-Dusk Conversion',\n    transformation: 'Daytime photo → golden hour sunset',\n    audience: 'real estate photographers',\n    pain_point: 'Scheduling sunset photoshoots',\n    stat: 'Dusk photos get 3x more engagement',\n    before_label: 'Daytime',\n    after_label: 'Golden Hour'\n  },\n  {\n    tool: 'ClearCut',\n    description: 'Background Removal',\n    transformation: 'Cluttered background → clean white',\n    audience: 'e-commerce sellers',\n    pain_point: '$50-200/hour professional photo editors',\n    stat: 'Clean backgrounds increase conversions by 40%',\n    before_label: 'Original',\n    after_label: 'Clean Background'\n  },\n  {\n    tool: 'ShelfReady',\n    description: 'Product Photography',\n    transformation: 'Plain product → studio lifestyle shot',\n    audience: 'Amazon FBA sellers',\n    pain_point: '$500+ product photography sessions',\n    stat: 'Lifestyle shots outperform plain backgrounds by 60%',\n    before_label: 'Plain Product',\n    after_label: 'Studio Shot'\n  }\n][Math.floor(Math.random() * 4)] }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "pick-showcase",
+      "name": "Pick Tool to Showcase",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [460, 300],
+      "notes": "Rotates through 4 tools weekly. Each gets ~13 showcases per year."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"Create viral social media captions for a before/after image showcase.\\n\\nTool: {{ $json.showcase.tool }}\\nTransformation: {{ $json.showcase.transformation }}\\nAudience: {{ $json.showcase.audience }}\\nPain point solved: {{ $json.showcase.pain_point }}\\nStat: {{ $json.showcase.stat }}\\n\\nOutput ONLY valid JSON:\\n{\\n  \\\"hook\\\": \\\"Opening line under 100 chars that creates curiosity\\\",\\n  \\\"x_post\\\": \\\"Full X post under 280 chars with transformation story + CTA\\\",\\n  \\\"x_thread\\\": [\\\"hook tweet\\\", \\\"the problem\\\", \\\"the solution\\\", \\\"how to try it\\\", \\\"CTA with link to mayaguru.com\\\"],\\n  \\\"instagram_caption\\\": \\\"2-3 sentence caption + 20 hashtags on new line\\\",\\n  \\\"facebook_post\\\": \\\"150 word post asking audience a question\\\",\\n  \\\"hashtags\\\": [\\\"list of 15 relevant hashtags without #\\\"]\\n}\"\n    }]\n  }],\n  \"generationConfig\": {\n    \"temperature\": 0.9,\n    \"maxOutputTokens\": 1024,\n    \"responseMimeType\": \"application/json\"\n  }\n}",
+        "options": {}
+      },
+      "id": "generate-captions",
+      "name": "Generate Viral Captions (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst text = response.candidates[0].content.parts[0].text;\nlet captions;\ntry {\n  captions = JSON.parse(text);\n} catch (e) {\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  captions = match ? JSON.parse(match[0]) : {};\n}\nconst showcase = $('Pick Tool to Showcase').first().json.showcase;\nreturn [{ json: { captions, showcase, generatedAt: new Date().toISOString() } }];"
+      },
+      "id": "parse-captions",
+      "name": "Parse Captions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "resource": "tweet",
+        "text": "={{ $json.captions.x_thread[0] }}",
+        "additionalFields": {}
+      },
+      "id": "post-showcase-x",
+      "name": "Post Showcase to X",
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [1120, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v18.0/{{ $vars.FACEBOOK_PAGE_ID }}/feed",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"message\": \"{{ $json.captions.facebook_post }}\",\n  \"link\": \"https://mayaguru.com/examples\"\n}",
+        "options": {}
+      },
+      "id": "post-showcase-fb",
+      "name": "Post Showcase to Facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 360]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Post Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $json.generatedAt }}",
+            "Platform": "X + Facebook",
+            "Title": "=Before/After Showcase — {{ $json.showcase.tool }}",
+            "Status": "Posted"
+          }
+        },
+        "options": {}
+      },
+      "id": "log-showcase",
+      "name": "Log Showcase Posts",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1340, 300]
+    }
+  ],
+  "connections": {
+    "Friday 10 AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Pick Tool to Showcase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Tool to Showcase": {
+      "main": [
+        [
+          {
+            "node": "Generate Viral Captions (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Viral Captions (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Parse Captions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Captions": {
+      "main": [
+        [
+          {
+            "node": "Post Showcase to X",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post Showcase to Facebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Showcase to X": {
+      "main": [
+        [
+          {
+            "node": "Log Showcase Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": "mayaguru-n8n"
+  },
+  "tags": [
+    {
+      "name": "mayaguru-showcase",
+      "createdAt": "2026-03-17T00:00:00.000Z",
+      "updatedAt": "2026-03-17T00:00:00.000Z"
+    }
+  ]
+}

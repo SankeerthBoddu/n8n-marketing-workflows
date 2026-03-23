@@ -1,0 +1,182 @@
+{
+  "name": "05 — MayaGuru Portfolio Showcase (Employer-Facing)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mayaguru-portfolio-generate",
+        "options": {}
+      },
+      "id": "manual-trigger",
+      "name": "Manual Portfolio Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "notes": "Trigger this manually before job applications, interviews, or when you want to showcase your work. POST with JSON: { \"audience\": \"engineering hiring managers\", \"focus\": \"AI pipeline\" }"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "defaults",
+              "name": "audience",
+              "value": "={{ $json.body.audience || 'engineering hiring managers at AI startups' }}",
+              "type": "string"
+            },
+            {
+              "id": "focus",
+              "name": "focus",
+              "value": "={{ $json.body.focus || 'full-stack AI SaaS architecture' }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "set-params",
+      "name": "Set Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"You are creating a portfolio showcase for a senior software engineer who built MayaGuru.\\n\\nPlatform: MayaGuru (https://mayaguru.com)\\nDescription: Production AI SaaS platform for real estate agents and e-commerce sellers. 7 AI image tools + AI assistant.\\n\\nTechnical architecture:\\n- Turborepo monorepo: 8 Next.js 15 App Router apps + 6 shared TypeScript packages\\n- Multi-model AI pipeline: Image generation (fal.ai) + Scene analysis (Google Gemini 2.5 Flash)\\n- Cross-subdomain auth: Auth.js with unified cookies across *.mayaguru.com subdomains\\n- Billing: Stripe webhooks, atomic credit operations, idempotency via Redis NX (48h TTL)\\n- Rate limiting: 7 tiers (anonymous/free/pro/business/ai-generation/auth/webhook)\\n- PWA: Service worker, web manifest, platform-aware install prompts (Android + iOS Safari)\\n- GPU budget enforcement: daily spend cap with Redis-tracked accounting\\n- CI/CD: GitHub Actions (Jest + Playwright) + Vercel, deployed smoke tests\\n- PostgreSQL on Neon with Prisma ORM, serverless connection pooling, migration-safe deploys\\n- Real-time job status: Server-Sent Events with EventSource auto-reconnect + fallback polling\\n- Security: CSP enforcement, CORS, webhook signature verification, per-route auth\\n\\nAudience: {{ $json.audience }}\\nFocus: {{ $json.focus }}\\n\\nCreate portfolio content. Output ONLY valid JSON:\\n{\\n  \\\"linkedin_article\\\": {\\n    \\\"title\\\": \\\"Compelling technical title\\\",\\n    \\\"hook\\\": \\\"First 2 paragraphs that grab a technical reader\\\",\\n    \\\"sections\\\": [\\n      { \\\"heading\\\": \\\"Section title\\\", \\\"content\\\": \\\"2-3 paragraphs with specific technical details\\\" }\\n    ],\\n    \\\"conclusion\\\": \\\"1 paragraph with call to action (view site, connect, discuss)\\\",\\n    \\\"hashtags\\\": [\\\"hashtag1\\\", \\\"hashtag2\\\"]\\n  },\\n  \\\"x_thread\\\": {\\n    \\\"hook\\\": \\\"Opening tweet that gets devs/hiring managers to read thread\\\",\\n    \\\"tweets\\\": [\\\"tweet about architecture\\\", \\\"tweet about a hard problem solved\\\", \\\"tweet about AI pipeline\\\", \\\"tweet about scale/reliability\\\"],\\n    \\\"cta\\\": \\\"Final tweet with link to mayaguru.com and call to connect\\\"\\n  },\\n  \\\"elevator_pitch\\\": \\\"3-sentence spoken pitch for interviews\\\",\\n  \\\"resume_bullet_points\\\": [\\n    \\\"Bullet point 1 — quantified achievement\\\",\\n    \\\"Bullet point 2 — technical highlight\\\",\\n    \\\"Bullet point 3 — business impact\\\"\\n  ],\\n  \\\"cover_letter_opener\\\": \\\"2-sentence opening for a cover letter that creates immediate interest\\\",\\n  \\\"one_liner\\\": \\\"One-sentence description for a resume header or GitHub bio\\\"\\n}\"\n    }]\n  }],\n  \"generationConfig\": {\n    \"temperature\": 0.7,\n    \"maxOutputTokens\": 4096,\n    \"responseMimeType\": \"application/json\"\n  }\n}",
+        "options": {}
+      },
+      "id": "generate-portfolio",
+      "name": "Generate Portfolio Content (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst text = response.candidates[0].content.parts[0].text;\nlet portfolio;\ntry {\n  portfolio = JSON.parse(text);\n} catch (e) {\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  portfolio = match ? JSON.parse(match[0]) : {};\n}\nreturn [{ json: { portfolio, params: $('Set Parameters').first().json, generatedAt: new Date().toISOString() } }];"
+      },
+      "id": "parse-portfolio",
+      "name": "Parse Portfolio Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Content Drafts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $json.generatedAt }}",
+            "Type": "=Portfolio — {{ $json.params.audience }}",
+            "Title": "={{ $json.portfolio.linkedin_article.title }}",
+            "Blog Body": "=## ONE-LINER\\n{{ $json.portfolio.one_liner }}\\n\\n## ELEVATOR PITCH\\n{{ $json.portfolio.elevator_pitch }}\\n\\n## RESUME BULLETS\\n{{ ($json.portfolio.resume_bullet_points || []).join('\\n') }}\\n\\n## COVER LETTER OPENER\\n{{ $json.portfolio.cover_letter_opener }}\\n\\n## LINKEDIN ARTICLE\\n### {{ $json.portfolio.linkedin_article.title }}\\n{{ $json.portfolio.linkedin_article.hook }}\\n{{ ($json.portfolio.linkedin_article.sections || []).map(s => '### ' + s.heading + '\\n' + s.content).join('\\n\\n') }}\\n{{ $json.portfolio.linkedin_article.conclusion }}\\n\\n## X THREAD\\n{{ $json.portfolio.x_thread.hook }}\\n{{ ($json.portfolio.x_thread.tweets || []).join('\\n') }}\\n{{ $json.portfolio.x_thread.cta }}",
+            "Status": "Draft — Review before posting"
+          }
+        },
+        "options": {}
+      },
+      "id": "save-portfolio",
+      "name": "Save Portfolio to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, generated: { one_liner: $('Parse Portfolio Content').first().json.portfolio.one_liner, elevator_pitch: $('Parse Portfolio Content').first().json.portfolio.elevator_pitch, resume_bullets: $('Parse Portfolio Content').first().json.portfolio.resume_bullet_points, x_thread_hook: $('Parse Portfolio Content').first().json.portfolio.x_thread.hook, linkedin_title: $('Parse Portfolio Content').first().json.portfolio.linkedin_article.title, saved_to_sheets: true } }, null, 2) }}"
+      },
+      "id": "respond",
+      "name": "Return Portfolio Preview",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1340, 300],
+      "notes": "Returns key portfolio elements in the webhook response so you can preview immediately."
+    }
+  ],
+  "connections": {
+    "Manual Portfolio Request": {
+      "main": [
+        [
+          {
+            "node": "Set Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Parameters": {
+      "main": [
+        [
+          {
+            "node": "Generate Portfolio Content (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Portfolio Content (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Parse Portfolio Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Portfolio Content": {
+      "main": [
+        [
+          {
+            "node": "Save Portfolio to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Portfolio to Sheets": {
+      "main": [
+        [
+          {
+            "node": "Return Portfolio Preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": "mayaguru-n8n"
+  },
+  "tags": [
+    {
+      "name": "mayaguru-portfolio",
+      "createdAt": "2026-03-17T00:00:00.000Z",
+      "updatedAt": "2026-03-17T00:00:00.000Z"
+    }
+  ]
+}

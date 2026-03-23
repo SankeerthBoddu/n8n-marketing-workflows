@@ -1,0 +1,178 @@
+{
+  "name": "04 — MayaGuru Viral Hook Generator (3x/week)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [1, 3, 5],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "mwf-trigger",
+      "name": "Mon/Wed/Fri 8 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300],
+      "notes": "Runs 3x per week for consistent posting cadence without oversaturation."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "hook-config",
+              "name": "config",
+              "value": "={{ [\n  { tool: 'StageReady', audience: 'real estate agents', pain: 'spending $2,000+ on professional staging', cta_url: 'https://app.stageready.mayaguru.com' },\n  { tool: 'DuskMagic', audience: 'real estate photographers', pain: 'scheduling sunset golden hour shoots', cta_url: 'https://app.duskmagic.mayaguru.com' },\n  { tool: 'ProShot', audience: 'professionals needing headshots', pain: 'paying $200-500 for a headshot session', cta_url: 'https://app.proshot.mayaguru.com' },\n  { tool: 'ClearCut', audience: 'e-commerce sellers', pain: 'paying photo editors to remove backgrounds', cta_url: 'https://app.clearcut.mayaguru.com' },\n  { tool: 'ShelfReady', audience: 'Amazon FBA and Etsy sellers', pain: '$500+ product photography sessions', cta_url: 'https://app.shelfready.mayaguru.com' },\n  { tool: 'TimeLift', audience: 'people with old damaged photos', pain: 'lost memories in faded or damaged photos', cta_url: 'https://app.timelift.mayaguru.com' }\n][new Date().getDay() % 6] }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "pick-tool",
+      "name": "Pick Tool for Today",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"You are a viral content strategist specializing in AI productivity tools.\\n\\nTool: {{ $json.config.tool }}\\nAudience: {{ $json.config.audience }}\\nPain point: {{ $json.config.pain }}\\nCTA URL: {{ $json.config.cta_url }}\\n\\nCreate viral content hooks. Output ONLY valid JSON:\\n{\\n  \\\"shock_stat\\\": \\\"A surprising statistic or cost comparison that makes people stop scrolling\\\",\\n  \\\"x_thread\\\": {\\n    \\\"hook\\\": \\\"Opening tweet that creates FOMO or curiosity (max 280 chars)\\\",\\n    \\\"tweet2\\\": \\\"The problem in vivid terms\\\",\\n    \\\"tweet3\\\": \\\"The old way vs the new way\\\",\\n    \\\"tweet4\\\": \\\"How the tool works in 3 steps\\\",\\n    \\\"tweet5\\\": \\\"Real outcome example\\\",\\n    \\\"tweet6\\\": \\\"CTA with URL and 3 hashtags\\\"\\n  },\\n  \\\"linkedin_hook\\\": \\\"Professional opening line that challenges assumptions (under 200 chars)\\\",\\n  \\\"instagram_reel_script\\\": {\\n    \\\"hook_3sec\\\": \\\"First 3 seconds — must stop scroll\\\",\\n    \\\"middle\\\": \\\"10-second demo description\\\",\\n    \\\"cta\\\": \\\"Closing CTA text for screen overlay\\\"\\n  },\\n  \\\"email_subject\\\": \\\"Subject line with 40%+ open rate potential\\\"\\n}\"\n    }]\n  }],\n  \"generationConfig\": {\n    \"temperature\": 1.0,\n    \"maxOutputTokens\": 1024,\n    \"responseMimeType\": \"application/json\"\n  }\n}",
+        "options": {}
+      },
+      "id": "generate-hooks",
+      "name": "Generate Viral Hooks (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst text = response.candidates[0].content.parts[0].text;\nlet hooks;\ntry {\n  hooks = JSON.parse(text);\n} catch (e) {\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  hooks = match ? JSON.parse(match[0]) : {};\n}\nconst config = $('Pick Tool for Today').first().json.config;\nreturn [{ json: { hooks, config, generatedAt: new Date().toISOString() } }];"
+      },
+      "id": "parse-hooks",
+      "name": "Parse Hooks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "resource": "tweet",
+        "text": "={{ $json.hooks.x_thread.hook }}",
+        "additionalFields": {}
+      },
+      "id": "post-viral-x",
+      "name": "Post Viral Hook to X",
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [1120, 200]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Content Drafts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $json.generatedAt }}",
+            "Type": "Viral Hooks",
+            "Title": "=Viral Hooks — {{ $json.config.tool }}",
+            "Blog Body": "=SHOCK STAT: {{ $json.hooks.shock_stat }}\n\nX THREAD:\n{{ $json.hooks.x_thread.hook }}\n{{ $json.hooks.x_thread.tweet2 }}\n{{ $json.hooks.x_thread.tweet3 }}\n{{ $json.hooks.x_thread.tweet4 }}\n{{ $json.hooks.x_thread.tweet5 }}\n{{ $json.hooks.x_thread.tweet6 }}\n\nLINKEDIN HOOK:\n{{ $json.hooks.linkedin_hook }}\n\nREEL SCRIPT:\nHook: {{ $json.hooks.instagram_reel_script.hook_3sec }}\nMiddle: {{ $json.hooks.instagram_reel_script.middle }}\nCTA: {{ $json.hooks.instagram_reel_script.cta }}\n\nEMAIL SUBJECT:\n{{ $json.hooks.email_subject }}",
+            "Status": "Posted (X) — Review Others"
+          }
+        },
+        "options": {}
+      },
+      "id": "save-hooks",
+      "name": "Save Full Hooks to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1120, 420],
+      "notes": "Saves all hook variations. Review Reel Script and LinkedIn hook manually before posting."
+    }
+  ],
+  "connections": {
+    "Mon/Wed/Fri 8 AM": {
+      "main": [
+        [
+          {
+            "node": "Pick Tool for Today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Tool for Today": {
+      "main": [
+        [
+          {
+            "node": "Generate Viral Hooks (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Viral Hooks (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Parse Hooks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Hooks": {
+      "main": [
+        [
+          {
+            "node": "Post Viral Hook to X",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save Full Hooks to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": "mayaguru-n8n"
+  },
+  "tags": [
+    {
+      "name": "mayaguru-viral",
+      "createdAt": "2026-03-17T00:00:00.000Z",
+      "updatedAt": "2026-03-17T00:00:00.000Z"
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "name": "01 — MayaGuru AI Content Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "cron-daily",
+      "name": "Daily 9 AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300],
+      "notes": "Runs daily at 9 AM. Change in cron expression to adjust timing."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "topic-picker",
+              "name": "topic",
+              "value": "={{ ['Virtual staging tips for real estate agents', 'How AI is transforming product photography', 'Day-to-dusk photography: before and after guide', 'AI headshots vs professional photographers: honest comparison', 'Background removal for e-commerce: complete guide', 'Photo restoration: bringing old memories back to life', 'How to prepare your listing photos for maximum impact'][Math.floor(Math.random() * 7)] }}",
+              "type": "string"
+            },
+            {
+              "id": "date",
+              "name": "generatedAt",
+              "value": "={{ new Date().toISOString() }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "pick-topic",
+      "name": "Pick Random Topic",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [460, 300],
+      "notes": "Rotates through 7 topic templates. Add more topics by extending the array."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": \"You are a content writer for MayaGuru, an AI-powered creative tools platform for real estate agents and e-commerce sellers.\\n\\nMayaGuru tools:\\n- StageReady: Virtual staging for empty property photos\\n- DuskMagic: Day-to-dusk sky replacement\\n- ClearCut: AI background removal\\n- ProShot: AI professional headshots\\n- ShelfReady: Product photography backgrounds\\n- TimeLift: Photo restoration and enhancement\\n- Maya: AI assistant for creative and business advice\\n\\nWrite a blog post for the topic: \\\"{{ $json.topic }}\\\"\\n\\nRequirements:\\n- Length: 800-1200 words\\n- Tone: Helpful, practical, slightly enthusiastic\\n- Include 1 relevant statistic, 2-3 actionable tips, 1 CTA at end\\n- CTA should direct to mayaguru.com\\n- Format: Markdown with H2/H3 headings\\n\\nOutput ONLY valid JSON with this structure:\\n{\\\"title\\\": \\\"SEO title\\\", \\\"slug\\\": \\\"url-slug\\\", \\\"excerpt\\\": \\\"meta description 150 chars\\\", \\\"body\\\": \\\"full markdown\\\", \\\"tags\\\": [\\\"tag1\\\",\\\"tag2\\\"], \\\"suggested_image_query\\\": \\\"unsplash query\\\"}\"\n        }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"temperature\": 0.7,\n    \"maxOutputTokens\": 4096,\n    \"responseMimeType\": \"application/json\"\n  }\n}",
+        "options": {}
+      },
+      "id": "gemini-blog",
+      "name": "Generate Blog Post (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300],
+      "notes": "Calls Gemini 2.5 Flash. Uses your GOOGLE_API_KEY credential."
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst text = response.candidates[0].content.parts[0].text;\nlet parsed;\ntry {\n  parsed = JSON.parse(text);\n} catch (e) {\n  // Try to extract JSON from text\n  const match = text.match(/\\{[\\s\\S]*\\}/);\n  parsed = match ? JSON.parse(match[0]) : { error: 'Parse failed', raw: text };\n}\nreturn [{ json: { ...parsed, topic: $('Pick Random Topic').first().json.topic, generatedAt: $('Pick Random Topic').first().json.generatedAt } }];"
+      },
+      "id": "parse-blog",
+      "name": "Parse Blog Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": \"You are a social media copywriter for MayaGuru AI tools.\\n\\nBlog title: {{ $json.title }}\\nBlog excerpt: {{ $json.excerpt }}\\n\\nCreate platform-optimized social posts. Output ONLY valid JSON:\\n{\\n  \\\"x_thread\\\": [\\\"tweet1\\\", \\\"tweet2\\\", \\\"tweet3\\\", \\\"tweet4\\\", \\\"tweet5\\\", \\\"tweet6 with CTA + 3 hashtags\\\"],\\n  \\\"linkedin_post\\\": \\\"300-600 word post with hashtags\\\",\\n  \\\"instagram_caption\\\": \\\"150 word caption + 20 hashtags on new line\\\",\\n  \\\"facebook_post\\\": \\\"200 word conversational post\\\"\\n}\\n\\nRules: No corporate buzzwords. Use specific numbers. Mention MayaGuru by name.\"\n        }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"temperature\": 0.8,\n    \"maxOutputTokens\": 2048,\n    \"responseMimeType\": \"application/json\"\n  }\n}"
+      },
+      "id": "gemini-social",
+      "name": "Generate Social Posts (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const blogData = $('Parse Blog Response').first().json;\nconst socialResponse = $input.first().json;\nconst socialText = socialResponse.candidates[0].content.parts[0].text;\nlet socialParsed;\ntry {\n  socialParsed = JSON.parse(socialText);\n} catch (e) {\n  const match = socialText.match(/\\{[\\s\\S]*\\}/);\n  socialParsed = match ? JSON.parse(match[0]) : {};\n}\nreturn [{ json: { blog: blogData, social: socialParsed, generatedAt: blogData.generatedAt } }];"
+      },
+      "id": "merge-content",
+      "name": "Merge Blog + Social Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Content Drafts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $json.generatedAt }}",
+            "Type": "Blog + Social",
+            "Title": "={{ $json.blog.title }}",
+            "Slug": "={{ $json.blog.slug }}",
+            "Excerpt": "={{ $json.blog.excerpt }}",
+            "Blog Body": "={{ $json.blog.body }}",
+            "X Thread (JSON)": "={{ JSON.stringify($json.social.x_thread) }}",
+            "LinkedIn Post": "={{ $json.social.linkedin_post }}",
+            "Instagram Caption": "={{ $json.social.instagram_caption }}",
+            "Facebook Post": "={{ $json.social.facebook_post }}",
+            "Status": "Draft",
+            "Tags": "={{ ($json.blog.tags || []).join(', ') }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "save-to-sheets",
+      "name": "Save to Google Sheets (Draft)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1560, 300],
+      "notes": "Saves all content as Draft for your review. Change Status to Approved to trigger posting workflow."
+    },
+    {
+      "parameters": {
+        "content": "## Content Generated!\n\nA new blog post and social media content has been generated and saved as a draft.\n\n**Title:** {{ $('Parse Blog Response').first().json.title }}\n**Topic:** {{ $('Pick Random Topic').first().json.topic }}\n\nReview in Google Sheets and change Status to 'Approved' to trigger posting.",
+        "options": {}
+      },
+      "id": "success-note",
+      "name": "Generation Complete",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1560, 500]
+    }
+  ],
+  "connections": {
+    "Daily 9 AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Pick Random Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Random Topic": {
+      "main": [
+        [
+          {
+            "node": "Generate Blog Post (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Blog Post (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Parse Blog Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Blog Response": {
+      "main": [
+        [
+          {
+            "node": "Generate Social Posts (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Social Posts (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Merge Blog + Social Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Blog + Social Content": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheets (Draft)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "instanceId": "mayaguru-n8n"
+  },
+  "pinData": {},
+  "tags": [
+    {
+      "name": "mayaguru-content",
+      "createdAt": "2026-03-17T00:00:00.000Z",
+      "updatedAt": "2026-03-17T00:00:00.000Z"
+    }
+  ]
+}
