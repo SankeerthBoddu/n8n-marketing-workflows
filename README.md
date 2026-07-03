@@ -91,6 +91,7 @@ See [`credentials/credentials-template.md`](credentials/credentials-template.md)
 
 - Google Gemini API (HTTP Header Auth)
 - Twitter/X API v2 (OAuth2)
+- Xquik API key (optional X/Twitter source data)
 - Facebook Graph API (Page Access Token)
 - Instagram Business API
 - Google Sheets (OAuth2)
@@ -129,6 +130,25 @@ These are the patterns that showed up repeatedly in the better public workflow e
 - Add source diversity and filters. Repetitive inputs create repetitive outputs and make automated content easier to detect and ignore.
 - Keep humans in the loop for anything audience-facing that could hurt brand trust.
 
+## Optional Xquik Source Pattern
+
+Xquik can be added as an optional upstream data source before the Gemini nodes.
+This is useful when a workflow needs current X/Twitter context, replies, thread
+examples, or audience language before drafting.
+
+Typical n8n shape:
+
+1. Add an HTTP Request node before the Gemini node.
+2. Use `GET https://xquik.com/api/v1/x/tweets/search?q={{ $json.topic }}&limit=25`.
+3. Send the `X-API-Key` header from an n8n credential.
+4. Filter and summarize the returned tweets before they reach the prompt.
+5. Keep the Google Sheets review buffer before any posting node.
+
+For draft workflows, Xquik can also store or score drafts through
+`POST https://xquik.com/api/v1/drafts` and
+`POST https://xquik.com/api/v1/compose`. Keep those calls behind the same
+approval-first flow used elsewhere in this repo.
+
 ---
 
 ## If you extend this into video
@@ -151,6 +171,7 @@ If you build a short-video, podcast, or story pipeline from this repo, keep thes
 - **n8n** — self-hosted automation (running on homelab via Home Assistant reverse proxy)
 - **Google Gemini 2.5 Flash** — content generation
 - **Twitter/X API v2** — posting
+- **Xquik API** - optional X/Twitter source evidence and draft support
 - **Facebook Graph API** — page posts + Instagram Business
 - **Google Sheets API** — draft buffer and post log
 
