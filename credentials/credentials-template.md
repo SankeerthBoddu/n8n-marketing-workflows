@@ -38,7 +38,34 @@ Steps:
 
 ---
 
-## 3. Facebook Graph API (Page Posts)
+## 3. Xquik API (Optional Source Evidence)
+
+Use this credential only if you add the optional Xquik source pattern from the
+README.
+
+**Credential Type:** HTTP Request (Header Auth)
+**Name in n8n:** `Xquik API`
+
+```
+Header Name:  X-API-Key
+Header Value: <your XQUIK_API_KEY>
+```
+
+Useful endpoints:
+
+```
+GET  https://xquik.com/api/v1/x/tweets/search?q=<query>&limit=25
+POST https://xquik.com/api/v1/drafts
+POST https://xquik.com/api/v1/compose
+GET  https://xquik.com/api/v1/events
+```
+
+Keep Xquik outputs in the draft and review path. Do not wire generated content
+directly to publishing without the Google Sheets approval step.
+
+---
+
+## 4. Facebook Graph API (Page Posts)
 
 **Credential Type:** Facebook Graph API
 **Name in n8n:** `Facebook MayaguruAI Page`
@@ -60,7 +87,7 @@ Page ID:      <your facebook page ID>
 
 ---
 
-## 4. Instagram Business API
+## 5. Instagram Business API
 
 **Credential Type:** HTTP Request (OAuth2)
 **Name in n8n:** `Instagram MayaguruAI`
@@ -81,7 +108,7 @@ Steps:
 
 ---
 
-## 5. LinkedIn API (Optional — for developer audience)
+## 6. LinkedIn API (Optional - for developer audience)
 
 **Credential Type:** OAuth2 (LinkedIn)
 **Name in n8n:** `LinkedIn Personal`
@@ -97,7 +124,7 @@ Steps:
 
 ---
 
-## 6. Google Sheets (Draft Review Buffer)
+## 7. Google Sheets (Draft Review Buffer)
 
 **Credential Type:** Google Sheets OAuth2
 **Name in n8n:** `Google Sheets MayaGuru`
@@ -115,7 +142,7 @@ Create a Google Sheet with these tabs:
 
 ---
 
-## 7. MayaGuru Internal Webhook
+## 8. MayaGuru Internal Webhook
 
 **Credential Type:** HTTP Request (Header Auth)
 **Name in n8n:** `MayaGuru API`
@@ -130,7 +157,7 @@ Use a strong random string (32+ chars): `openssl rand -hex 32`
 
 ---
 
-## 8. n8n Webhook URL (for MayaGuru to trigger n8n)
+## 9. n8n Webhook URL (for MayaGuru to trigger n8n)
 
 When you create a Webhook node in n8n, you'll get a URL like:
 ```
